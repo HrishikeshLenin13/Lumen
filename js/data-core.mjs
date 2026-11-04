@@ -505,3 +505,15 @@ export function localDay(date = new Date()) { return date.getFullYear() + "-" + 
 
 function cleanDeskFolders(list) { const seen = new Set(); return (Array.isArray(list) ? list : []).filter((folder) => folder && typeof folder.id === "string" && folder.id && typeof folder.name === "string").slice(0, 20).map((folder) => ({ id: folder.id.slice(0, 40), name: folder.name.trim().slice(0, 40) || "New Folder", apps: (Array.isArray(folder.apps) ? folder.apps : []).filter((id) => typeof id === "string" && id && !seen.has(id) && seen.add(id)).slice(0, 40) })).filter((folder) => folder.apps.length); }
 export function newFolderName(taken) { const names = new Set(taken); if (!names.has("New Folder")) return "New Folder"; let count = 2; while (names.has("New Folder (" + count + ")")) count += 1; return "New Folder (" + count + ")"; }
+
+/** Summarize normalized checklist records for a caller-selected local date. */
+export function taskSummary(tasks,today=localDay()) {
+  if(!isCalendarDate(today))throw new RangeError('Use a valid calendar date.');
+  const rows=(Array.isArray(tasks)?tasks:[]).filter(task=>task&&typeof task.text==='string'&&task.text.trim());
+  const pending=rows.filter(task=>task.done!==true);
+  return {total:rows.length,completed:rows.length-pending.length,pending:pending.length,
+    overdue:pending.filter(task=>isCalendarDate(task.due)&&task.due<today).length,
+    dueToday:pending.filter(task=>task.due===today).length,
+    undated:pending.filter(task=>!isCalendarDate(task.due)).length,
+    important:pending.filter(task=>task.important===true).length};
+}
