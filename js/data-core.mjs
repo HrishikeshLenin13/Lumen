@@ -517,3 +517,16 @@ export function taskSummary(tasks,today=localDay()) {
     undated:pending.filter(task=>!isCalendarDate(task.due)).length,
     important:pending.filter(task=>task.important===true).length};
 }
+
+/** Project a bounded local-date window; output contains only event display fields. */
+export function upcomingEvents(events,from=localDay(),days=14,limit=100) {
+  if(!isCalendarDate(from)||!Number.isSafeInteger(days)||days<0||days>366||!Number.isSafeInteger(limit)||limit<0||limit>1000)throw new RangeError('Use a valid start date and bounded integer window/limit.');
+  if(limit===0)return [];
+  const items=(Array.isArray(events)?events:[]).filter(e=>e&&isCalendarDate(e.date)&&typeof e.text==='string'&&e.text.trim()).map((e,index)=>({id:typeof e.id==='string'?e.id:'',text:e.text,date:e.date,time:/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time)?e.time:null,repeat:['weekly','monthly','yearly'].includes(e.repeat)?e.repeat:undefined,index})).sort((a,b)=>(a.time??'')<(b.time??'')?-1:(a.time??'')>(b.time??'')?1:a.index-b.index);
+  const start=Date.parse(from+'T00:00Z'),result=[];
+  for(let offset=0;offset<days;offset++){
+    const date=new Date(start+offset*86400000).toISOString().slice(0,10);if(!isCalendarDate(date))break;
+    for(const event of items)if(eventOn(event,date)){result.push({id:event.id,date,text:event.text,time:event.time});if(result.length===limit)return result;}
+  }
+  return result;
+}
