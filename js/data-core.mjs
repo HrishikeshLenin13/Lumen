@@ -498,7 +498,31 @@ export function isCalendarDate(value) {
   return Number.isFinite(at.getTime()) && at.toISOString().slice(0,10) === value;
 }
 export function eventOn(event, date) { if (!event || !isCalendarDate(event.date) || !isCalendarDate(date)) return false; if (date === event.date) return true; if (!event.repeat || date < event.date) return false; if (event.repeat === "yearly") return date.slice(5) === event.date.slice(5); if (event.repeat === "monthly") return date.slice(8) === event.date.slice(8); return Math.round((Date.parse(date + "T00:00Z") - Date.parse(event.date + "T00:00Z")) / 86400000) % 7 === 0; }
-export function nextOccurrence(event, after) { if (!event || !isCalendarDate(event.date) || !isCalendarDate(after)) return null; if (!event.repeat) return event.date > after ? event.date : null; const day = new Date(Date.parse((event.date > after ? event.date : after) + "T00:00Z")); if (event.date <= after) day.setUTCDate(day.getUTCDate() + 1); for (let step = 0; step < 2928; step += 1) { const date = day.toISOString().slice(0, 10); if (eventOn(event, date)) return date; day.setUTCDate(day.getUTCDate() + 1); } return null; }
+export function nextOccurrence(event,after) {
+  if(!event||!isCalendarDate(event.date)||!isCalendarDate(after))return null;
+  if(event.date>after)return event.date;
+  if(!event.repeat)return null;
+  const start=Date.parse(event.date+'T00:00Z'),boundary=Date.parse(after+'T00:00Z');
+  if(event.repeat!=='monthly'&&event.repeat!=='yearly'){
+    const next=new Date(start+(Math.floor((boundary-start)/604800000)+1)*604800000).toISOString().slice(0,10);
+    return isCalendarDate(next)?next:null;
+  }
+  const month=Number(event.date.slice(5,7))-1,day=Number(event.date.slice(8,10));
+  const firstYear=Number(after.slice(0,4)),firstMonth=Number(after.slice(5,7))-1;
+  const attempts=event.repeat==='yearly'?9:97;
+  for(let step=0;step<attempts;step++){
+    const serial=firstYear*12+firstMonth+step;
+    const year=event.repeat==='yearly'?firstYear+step:Math.floor(serial/12);
+    const wantedMonth=event.repeat==='yearly'?month:serial%12;
+    if(year>9999)return null;
+    const candidate=new Date(0);candidate.setUTCFullYear(year,wantedMonth,day);candidate.setUTCHours(0,0,0,0);
+    if(candidate.getUTCMonth()!==wantedMonth||candidate.getUTCDate()!==day)continue;
+    const date=candidate.toISOString().slice(0,10);
+    if(date>after&&date>=event.date)return date;
+  }
+  return null;
+}
+
 export function caretPosition(text, index) { const before = String(text).slice(0, Math.max(0, index)); const lines = before.split("\n"); return [lines.length, lines[lines.length - 1].length + 1]; }
 export function mineCustomField(value) { const [width, height, mines] = (Array.isArray(value) ? value : String(value ?? "").match(/\d+/g) || []).map(Number); if (![width, height, mines].every(Number.isFinite)) return null; const w = clampNumber(width, 8, 30, 9); const h = clampNumber(height, 8, 24, 9); return [w, h, clampNumber(mines, 1, w * h - 9, 10)]; }
 export function localDay(date = new Date()) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }
