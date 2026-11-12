@@ -266,22 +266,40 @@ export function revealArea(field, width, height, start, revealed = new Set(), fl
 export function floodFill(pixels, width, height, x, y, color) {
   if (![width,height,x,y].every(Number.isSafeInteger) || width <= 0 || height <= 0 || pixels.length !== width*height*4 || !color || color.length !== 4 || !Array.from(color).every(v => Number.isInteger(v) && v >= 0 && v <= 255)) return 0;
   if (x < 0 || y < 0 || x >= width || y >= height) return 0;
-  const start = (y * width + x) * 4;
-  const target = Array.from(pixels.slice(start, start + 4));
-  if (target.every((value, index) => value === color[index])) return 0;
-  const stack = [y * width + x];
+  const start = y * width + x;
+  const [red, green, blue, alpha] = pixels.slice(start * 4, start * 4 + 4);
+  if (red === color[0] && green === color[1] && blue === color[2] && alpha === color[3]) return 0;
+
+  const matches = (index) => {
+    const offset = index * 4;
+    return pixels[offset] === red && pixels[offset + 1] === green &&
+      pixels[offset + 2] === blue && pixels[offset + 3] === alpha;
+  };
+  const stack = [start];
   let painted = 0;
   while (stack.length) {
     const index = stack.pop();
-    const offset = index * 4;
-    if (pixels[offset] !== target[0] || pixels[offset + 1] !== target[1] || pixels[offset + 2] !== target[2] || pixels[offset + 3] !== target[3]) continue;
-    pixels.set(color, offset);
-    painted += 1;
-    const column = index % width;
-    if (column > 0) stack.push(index - 1);
-    if (column < width - 1) stack.push(index + 1);
-    if (index >= width) stack.push(index - width);
-    if (index < width * (height - 1)) stack.push(index + width);
+    if (!matches(index)) continue;
+    const rowStart = index - index % width;
+    const rowEnd = rowStart + width - 1;
+    let left = index;
+    let right = index;
+    while (left > rowStart && matches(left - 1)) left -= 1;
+    while (right < rowEnd && matches(right + 1)) right += 1;
+    for (let pixel = left; pixel <= right; pixel += 1) pixels.set(color, pixel * 4);
+    painted += right - left + 1;
+
+    // Seed each touching run once instead of stacking four neighbors per pixel.
+    for (let dy = -1; dy <= 1; dy += 2) {
+      const adjacent = rowStart + dy * width;
+      if (adjacent < 0 || adjacent >= width * height) continue;
+      let inRun = false;
+      for (let pixel = left + dy * width; pixel <= right + dy * width; pixel += 1) {
+        const matching = matches(pixel);
+        if (matching && !inRun) stack.push(pixel);
+        inRun = matching;
+      }
+    }
   }
   return painted;
 }

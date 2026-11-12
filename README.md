@@ -21,7 +21,7 @@ To install it, open the LUMEN menu on the taskbar and choose Install LUMEN... in
 - Notes saves as you type and keeps version history. It also has a Markdown outline, word counts, find and replace, and font and word-wrap settings.
 - Checklist supports due dates, important tasks, filtering, and sorting. Drag tasks to reorder them, or use Alt and the arrow keys.
 - Focus has work and break timers, with a longer break after every fourth work session. Give a session a name and it gets added to Ship Log when you finish. Ship Log supports projects, tags, a weekly hours goal, and CSV export.
-- Paint has brushes, an eraser, fill, shapes, an airbrush, smudge, and undo. You can open a picture, pick colors, and export the result as a PNG.
+- Paint has brushes, an eraser, fill, shapes, an airbrush, smudge, and undo. Fill recolors a connected region of identical pixels without crossing color or transparency boundaries. You can open a picture, pick colors, and export the result as a PNG.
 - Files has folders and an autosaving text editor. Import or drop in text files, copy and move them between folders, and download them when you're done. Deleted files go to the Recycle Bin.
 - Calendar keeps local events, repeating events, and timed reminders. Clicking the taskbar clock opens it.
 - Calculator works with its keypad or your keyboard and keeps a result tape between visits.
