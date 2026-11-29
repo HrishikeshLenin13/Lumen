@@ -76,7 +76,8 @@ export function noteReadingMinutes(value, wordsPerMinute = 200) {
 export function noteStats(value) {
   const text = String(value ?? "");
   const words = text.trim() ? text.trim().split(/\s+/u).length : 0;
-  return { words, characters: [...text].length, lines: text ? text.split("\n").length : 0 };
+  const normalized = text.replace(/\r\n?/g, "\n");
+  return { words, characters: [...text].length, lines: normalized ? normalized.split("\n").length : 0 };
 }
 
 const MAX_NOTE_REVISIONS = 20;
@@ -195,10 +196,12 @@ export function validateLogEntry({ hours, description, project = "", tags = "", 
 }
 
 export function filterLogs(logs, { query = "", days = 0, now = Date.now() } = {}) {
+  const list = Array.isArray(logs) ? logs : [];
   const needle = String(query).trim().toLocaleLowerCase();
   const cutoff = Number(days) > 0 ? now - Number(days) * 24 * 60 * 60 * 1000 : 0;
-  if (!needle && !cutoff) return logs.slice();
-  return logs.filter((entry) => {
+  if (!needle && !cutoff) return list.slice();
+  return list.filter((entry) => {
+    if (!entry || typeof entry !== "object") return false;
     const timestamp = new Date(entry.at).getTime();
     if (cutoff && (!Number.isFinite(timestamp) || timestamp < cutoff)) return false;
     if (!needle) return true;
@@ -210,7 +213,7 @@ export function filterLogs(logs, { query = "", days = 0, now = Date.now() } = {}
 
 export function restoreTimerState(savedTimer, focusMinutes, now = Date.now()) {
   const hasEndAt = savedTimer?.endAt !== null && savedTimer?.endAt !== undefined && Number.isFinite(Number(savedTimer.endAt));
-  const running = Boolean(savedTimer?.running && hasEndAt);
+  const running = Boolean(savedTimer?.running && hasEndAt && !savedTimer?.finished);
   const remaining = running
     ? Math.max(0, Math.ceil((Number(savedTimer.endAt) - now) / 1000))
     : Number(savedTimer?.secondsLeft);
@@ -231,6 +234,7 @@ export function appendCompletedSession(sessions, mode, minutes, at = new Date().
 }
 
 export function neighbors(index, width, height) {
+  if (![index, width, height].every(Number.isInteger) || width <= 0 || height <= 0 || index < 0 || index >= width * height) return [];
   const x = index % width;
   const y = Math.floor(index / width);
   const list = [];
@@ -242,7 +246,9 @@ export function neighbors(index, width, height) {
   return list;
 }
 export function createMinefield(width, height, mines, safeIndex, random = Math.random) {
-  const blocked = new Set([safeIndex, ...neighbors(safeIndex, width, height)]);
+  const cells = width * height;
+  const safe = Number.isInteger(safeIndex) && safeIndex >= 0 && safeIndex < cells ? safeIndex : 0;
+  const blocked = new Set([safe, ...neighbors(safe, width, height)]);
   const candidates = Array.from({ length: width * height }, (_, index) => index).filter((index) => !blocked.has(index));
   for (let index = candidates.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));
@@ -253,7 +259,7 @@ export function createMinefield(width, height, mines, safeIndex, random = Math.r
 }
 export function revealArea(field, width, height, start, revealed = new Set(), flags = new Set()) {
   const next = new Set(revealed);
-  if (![width,height,start].every(Number.isSafeInteger) || width <= 0 || height <= 0 || field.length !== width*height || start < 0 || start >= field.length) return next;
+  if (!Array.isArray(field) || ![width,height,start].every(Number.isSafeInteger) || width <= 0 || height <= 0 || field.length !== width*height || start < 0 || start >= field.length) return next;
   const queue = [start];
   while (queue.length) {
     const index = queue.pop();
@@ -264,7 +270,7 @@ export function revealArea(field, width, height, start, revealed = new Set(), fl
   return next;
 }
 export function floodFill(pixels, width, height, x, y, color) {
-  if (![width,height,x,y].every(Number.isSafeInteger) || width <= 0 || height <= 0 || pixels.length !== width*height*4 || !color || color.length !== 4 || !Array.from(color).every(v => Number.isInteger(v) && v >= 0 && v <= 255)) return 0;
+  if (!pixels || pixels.length !== width*height*4 || ![width,height,x,y].every(Number.isSafeInteger) || width <= 0 || height <= 0 || !color || color.length !== 4 || !Array.from(color).every(v => Number.isInteger(v) && v >= 0 && v <= 255)) return 0;
   if (x < 0 || y < 0 || x >= width || y >= height) return 0;
   const start = y * width + x;
   const [red, green, blue, alpha] = pixels.slice(start * 4, start * 4 + 4);
@@ -303,10 +309,11 @@ export function floodFill(pixels, width, height, x, y, color) {
   }
   return painted;
 }
-export function smudgePixels(pixels) { const totals = [0, 0, 0, 0]; for (let offset = 0; offset < pixels.length; offset += 4) for (let channel = 0; channel < 4; channel += 1) totals[channel] += pixels[offset + channel]; const count = pixels.length / 4; for (let offset = 0; offset < pixels.length; offset += 4) for (let channel = 0; channel < 4; channel += 1) pixels[offset + channel] = Math.round((pixels[offset + channel] * 2 + totals[channel] / count) / 3); return pixels; }
+export function smudgePixels(pixels) { if (!pixels || pixels.length === 0 || pixels.length % 4 !== 0) return pixels; const totals = [0, 0, 0, 0]; for (let offset = 0; offset < pixels.length; offset += 4) for (let channel = 0; channel < 4; channel += 1) totals[channel] += pixels[offset + channel]; const count = pixels.length / 4; for (let offset = 0; offset < pixels.length; offset += 4) for (let channel = 0; channel < 4; channel += 1) pixels[offset + channel] = Math.round((pixels[offset + channel] * 2 + totals[channel] / count) / 3); return pixels; }
 export function shapePoints(kind, x0, y0, x1, y1) {
   if (kind === "line") return linePoints(x0, y0, x1, y1);
   if (kind === "rect") return [...linePoints(x0, y0, x1, y0), ...linePoints(x1, y0, x1, y1), ...linePoints(x1, y1, x0, y1), ...linePoints(x0, y1, x0, y0)];
+  if (kind !== "ellipse" && kind !== "circle") return linePoints(x0, y0, x1, y1);
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
   const rx = Math.abs(x1 - x0) / 2;
@@ -374,7 +381,7 @@ export function normalizeData(value, makeId = () => `${Date.now()}-${Math.random
     if (!Number.isFinite(minutes) || minutes < 1 || !["focus", "break"].includes(session?.mode)) return null;
     return { mode: session.mode, minutes: Math.min(180, Math.round(minutes)), at: typeof session.at === "string" ? session.at : new Date().toISOString() };
   }).filter(Boolean).slice(0, 50) : [];
-  const tasks = Array.isArray(source.tasks) ? source.tasks.map((task) => ({ id: typeof task?.id === "string" && task.id ? task.id : makeId(), text: typeof task?.text === "string" ? task.text.trim().slice(0, 160) : "", done: Boolean(task?.done), createdAt: typeof task?.createdAt === "string" ? task.createdAt : new Date().toISOString(), ...(/^\d{4}-\d{2}-\d{2}$/.test(task?.due) ? { due: task.due } : {}), ...(task?.important === true ? { important: true } : {}) })).filter((task) => task.text).slice(0, 200) : [];
+  const tasks = Array.isArray(source.tasks) ? source.tasks.map((task) => ({ id: typeof task?.id === "string" && task.id ? task.id : makeId(), text: typeof task?.text === "string" ? task.text.trim().slice(0, 160) : "", done: Boolean(task?.done), createdAt: typeof task?.createdAt === "string" ? task.createdAt : new Date().toISOString(), ...(isCalendarDate(task?.due) ? { due: task.due } : {}), ...(task?.important === true ? { important: true } : {}) })).filter((task) => task.text).slice(0, 200) : [];
   const savedTimer = source.timerState && typeof source.timerState === "object" ? source.timerState : null;
   const noteHistory = Array.isArray(source.noteHistory) ? limitNoteHistory(source.noteHistory.map((revision) => {
     if (!revision || typeof revision.text !== "string" || !revision.text.trim()) return null;
@@ -424,7 +431,7 @@ export function normalizeData(value, makeId = () => `${Date.now()}-${Math.random
     mineLevel: ["beginner", "intermediate", "expert", "custom"].includes(source.mineLevel) ? source.mineLevel : defaults.mineLevel,
     mineCustom: mineCustomField(source.mineCustom) || defaults.mineCustom,
     paintImage: typeof source.paintImage === "string" && source.paintImage.startsWith("data:image/png;base64,") && source.paintImage.length < 300000 ? source.paintImage : defaults.paintImage,
-    events: Array.isArray(source.events) ? source.events.filter((event) => event && isCalendarDate(event.date) && typeof event.text === "string" && event.text.trim()).map((event) => ({ id: typeof event.id === "string" && event.id ? event.id : makeId(), date: event.date, text: event.text.trim().slice(0, 160), ...(/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time) ? { time: event.time, ...(event.reminded ? { reminded: /^\d{4}-\d{2}-\d{2}$/.test(event.reminded) ? event.reminded : true } : {}) } : {}), ...(["weekly", "monthly", "yearly"].includes(event.repeat) ? { repeat: event.repeat } : {}) })).slice(0, 500) : [],
+    events: Array.isArray(source.events) ? source.events.filter((event) => event && isCalendarDate(event.date) && typeof event.text === "string" && event.text.trim()).map((event) => ({ id: typeof event.id === "string" && event.id ? event.id : makeId(), date: event.date, text: event.text.trim().slice(0, 160), ...(/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time) ? { time: event.time, ...(event.reminded ? { reminded: isCalendarDate(event.reminded) ? event.reminded : true } : {}) } : {}), ...(["weekly", "monthly", "yearly"].includes(event.repeat) ? { repeat: event.repeat } : {}) })).slice(0, 500) : [],
     screensaver: source.screensaver !== false,
     saverStyle: ["logo", "starfield", "mystify", "blank"].includes(source.saverStyle) ? source.saverStyle : defaults.saverStyle,
     saverWait: [1, 3, 5, 10, 15].includes(Number(source.saverWait)) ? Number(source.saverWait) : defaults.saverWait,
@@ -474,11 +481,14 @@ function csvCell(value) {
 
 export function logsToCsv(logs) {
   const rows = [["Date", "Hours", "Project", "Tags", "Description"]];
-  for (const entry of logs) rows.push([entry.at, entry.h, entry.project || "", normalizeTags(entry.tags).join(", "), entry.text]);
+  for (const entry of Array.isArray(logs) ? logs : []) {
+    if (!entry || typeof entry !== "object") continue;
+    rows.push([entry.at, entry.h, entry.project || "", normalizeTags(entry.tags).join(", "), entry.text]);
+  }
   return rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 export function copyName(name, taken) {
-  const names = new Set(taken), base = name.slice(0, 80);
+  const names = new Set(Array.isArray(taken) ? taken : []), base = String(name ?? "").slice(0, 80);
   if (!names.has(base)) return base;
   for (let count = 1; ; count++) {
     const prefix = count === 1 ? 'Copy of ' : `Copy (${count}) of `;
@@ -487,6 +497,7 @@ export function copyName(name, taken) {
   }
 }
 export function cloneFiles(files, id, parent, makeId) {
+  if (!Array.isArray(files)) return [];
   const source = files.find(item => item.id === id);
   if (!source) return [];
   const children = new Map();
@@ -512,8 +523,10 @@ export function cloneFiles(files, id, parent, makeId) {
 }
 export function isCalendarDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (!Number.isInteger(year) || year < 1 || year > 9999) return false;
   const at = new Date(value + "T00:00:00Z");
-  return Number.isFinite(at.getTime()) && at.toISOString().slice(0,10) === value;
+  return Number.isFinite(at.getTime()) && at.toISOString().slice(0, 10) === value;
 }
 export function eventOn(event, date) { if (!event || !isCalendarDate(event.date) || !isCalendarDate(date)) return false; if (date === event.date) return true; if (!event.repeat || date < event.date) return false; if (event.repeat === "yearly") return date.slice(5) === event.date.slice(5); if (event.repeat === "monthly") return date.slice(8) === event.date.slice(8); return Math.round((Date.parse(date + "T00:00Z") - Date.parse(event.date + "T00:00Z")) / 86400000) % 7 === 0; }
 export function nextOccurrence(event,after) {
