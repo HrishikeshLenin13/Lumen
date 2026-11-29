@@ -58,3 +58,41 @@ test('the main script parses as a module', () => assert.equal(spawnSync(process.
 
 test('the icon atlas is built from art and holds every sprite the app uses', async () => { assert.equal(spawnSync(process.execPath, ['scripts/build-atlas.mjs', '--check'], { cwd: new URL('..', import.meta.url) }).status, 0); const atlasMap = Object.fromEntries([...readFileSync(new URL('../css/sprites.css', import.meta.url), 'utf8').matchAll(/--icon-([a-z0-9-]+): url\("data:image\/png;base64,/g)].map((match) => [match[1], true])); const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'); const css = readFileSync(new URL('../css/lumen-vintage.css', import.meta.url), 'utf8'); const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'); const used = [...main.matchAll(/sprite\("([a-z0-9-]+)"\)/g), ...css.matchAll(/var\(--icon-([a-z0-9-]+)\)/g), ...html.matchAll(/data-icon="([a-z0-9-]+)"/g)].map((match) => match[1]); assert.ok(used.length > 30 && Object.keys(atlasMap).length > 40); for (const name of used) assert.ok(atlasMap[name], name); assert.doesNotMatch(main + css + html, /icons\/(?!atlas|favicon|app-icon|wallpaper)[a-z0-9-]+\.png/); });
 test('a stalled network still opens the cached app', async () => { const listeners = {}; const shell = new Response('<html>Lumen</html>'); const cache = { match: async (request) => request === './index.html' ? shell : undefined, put: async () => {} }; const context = { self: { location: new URL('https://lumen.test/'), addEventListener: (name, fn) => listeners[name] = fn }, caches: { open: async () => cache }, fetch: () => new Promise(() => {}), URL, Request: class { constructor(request) { Object.assign(this, request); } }, Response, setTimeout: (fn) => fn() }; vm.runInNewContext(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), context); let promise; listeners.fetch({ request: { url: 'https://lumen.test/', mode: 'navigate', method: 'GET' }, respondWith: (p) => { promise = p; }, waitUntil() {} }); assert.match(await (await promise).text(), /Lumen/); });
+
+test('cache open failures use the network and do not poison subsequent requests', async () => {
+  const listeners = {};
+  let opened = 0;
+  let fetched = 0;
+  const cache = { match: async () => new Response('cached asset') };
+  const context = {
+    self: { location: new URL('https://lumen.test/'), addEventListener: (name, fn) => listeners[name] = fn },
+    caches: { open: async () => {
+      opened += 1;
+      if (opened === 1) throw new Error('temporary cache failure');
+      return cache;
+    } },
+    fetch: async () => {
+      fetched += 1;
+      return new Response('network asset');
+    },
+    URL, Request: class { constructor(request) { Object.assign(this, request); } }, Response,
+  };
+  vm.runInNewContext(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), context);
+  const requestAsset = () => {
+    let response;
+    listeners.fetch({
+      request: { url: 'https://lumen.test/js/main.js?v=abc', mode: 'cors', method: 'GET' },
+      respondWith: (promise) => { response = promise; },
+      waitUntil() {},
+    });
+    return response;
+  };
+
+  const uncached = await Promise.all([requestAsset(), requestAsset()]);
+  for (const reply of uncached) assert.equal(await reply.text(), 'network asset');
+  assert.equal(opened, 1, 'in-flight cache opening is shared');
+  assert.equal(await (await requestAsset()).text(), 'cached asset');
+  assert.equal(await (await requestAsset()).text(), 'cached asset');
+  assert.equal(opened, 2, 'opening retries once and then reuses the cache');
+  assert.equal(fetched, 2);
+});
