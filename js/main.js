@@ -3,7 +3,7 @@ import { runScript, display, suggest, compiledExpression } from "./lumen-script.
 import { PixelScreen, parseColor, toHex } from "./lumen-screen.mjs?v=f58703268d";
 import { bindScriptEditor } from "./script-editor.mjs?v=8fee3934bd";
 import { characterSets, characterGroups, rememberCharacter } from "./character-map.mjs?v=569255b407";
-import { createSystemFiles, resolveVirtualFile } from "./system-files.mjs?v=e9d1407102";
+import { createSystemFiles, resolveVirtualFile } from "./system-files.mjs?v=a472e077ef";
 const sprites = await readSprites();
 function sprite(name) { return sprites[name] || ""; }
 async function readSprites() { const link = document.querySelector('link[href*="sprites.css"]'); const rule = () => [...document.styleSheets].find((sheet) => sheet.href?.includes("sprites.css"))?.cssRules[0]; if (!rule() && link) await new Promise((resolve) => { link.addEventListener("load", resolve, { once: true }); link.addEventListener("error", resolve, { once: true }); }); const urls = {}; const style = rule()?.style; if (style) for (const property of style) if (property.startsWith("--icon-")) urls[property.slice(7)] = style.getPropertyValue(property).trim().replace(/^url\("?|"?\)$/g, ""); return urls; }
