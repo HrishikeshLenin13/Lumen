@@ -14,12 +14,15 @@ export function createSystemFiles(normalize) {
   return (data, at = new Date().toISOString()) => {
     if (!snapshots.has(data)) snapshots.set(data, new Map());
     const previous = snapshots.get(data), changed = new Set(), errors = [];
+    const filesById = new Map();
+    for (const file of data.files) if (!filesById.has(file.id)) filesById.set(file.id, file);
     const ensure = (id, name, parent, kind, content = "") => {
       let suffix = 0, candidate;
-      while ((candidate = data.files.find((file) => file.id === (suffix ? id + "-" + suffix : id))) && (candidate.kind !== kind || candidate.name !== name || candidate.parent !== parent)) suffix += 1;
+      while ((candidate = filesById.get(suffix ? id + "-" + suffix : id)) && (candidate.kind !== kind || candidate.name !== name || candidate.parent !== parent)) suffix += 1;
       if (candidate) return candidate;
       const file = { id: suffix ? id + "-" + suffix : id, name, parent, kind, content, modifiedAt: at };
       data.files.push(file);
+      filesById.set(file.id, file);
       return file;
     };
     const folderName = data.files.some((file) => file.parent === null && file.name === "System" && !/^lumen-system(?:-\d+)?$/.test(file.id)) ? "Lumen System" : "System";
