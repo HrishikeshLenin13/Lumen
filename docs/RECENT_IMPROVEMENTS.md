@@ -14,7 +14,7 @@ isCalendarDate('2024-02-29'); // true
 ## Contracts and limits
 
 - Reading estimates accept a positive finite words-per-minute pace. The default remains 200. Tags deduplicate case-insensitively and retain the first spelling.
-- Calendar dates must be real YYYY-MM-DD dates; impossible dates are rejected before recurrence calculation.
+- Calendar dates must be real YYYY-MM-DD dates between years 1 and 9999; impossible dates are rejected before recurrence calculation, checklist due dates, and reminder metadata are normalized.
 - Flood fill checks dimensions, buffer length, integer coordinates, and RGBA channel bounds before mutating pixels.
 - Mine reveal returns a detached set for invalid starts or malformed boards. Data-core changes require a regenerated cache stamp so offline clients receive the right assets.
 
