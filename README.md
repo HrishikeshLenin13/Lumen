@@ -128,7 +128,9 @@ git diff --check
 
 Created by Hrishikesh Lenin and Sandeep Shenoy. Art and creative direction are human-made.
 
-## Notes reading time
+## Notes
+
+Use **Download TXT** to save the current editor contents as a UTF-8 text file. Desk-wide backups remain available in Settings.
 
 The Notes status line includes an approximate reading time at **200 words per minute**, alongside word, character, and line counts. An empty note shows zero minutes. This is a simple pacing estimate, not a reading-speed measurement.
 

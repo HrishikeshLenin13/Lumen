@@ -399,16 +399,19 @@ function filteredLogs() {
   const days = shipDateRange === "7" || shipDateRange === "30" ? Number(shipDateRange) : 0;
   return filterLogs(data.logs, { query: shipFilter, days });
 }
-function exportShipLog() {
-  const blob = new Blob([logsToCsv(filteredLogs())], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
+function downloadText(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "lumen-ship-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+  link.download = name;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+function exportShipLog() {
+  const name = "lumen-ship-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+  downloadText(logsToCsv(filteredLogs()), name, "text/csv;charset=utf-8");
   showToast("Filtered ship log exported.");
 }
 function logListHtml(rows = filteredLogs()) {
@@ -693,7 +696,7 @@ const apps = [
     size: [580, 440],
     icon: sprite("notes"),
     html() {
-      return '<p class="hint">Saved automatically on this device. Use Markdown headings to navigate longer notes. Press Ctrl+F to find and F5 to stamp the time and date.</p><div class="notes-format"><label class="notes-format__wrap"><input type="checkbox" data-notes-wrap> Word wrap</label><label>Font <select class="field" data-notes-font><option value="sans">Tahoma</option><option value="mono">Lucida Console</option><option value="serif">Times New Roman</option></select></label><label>Size <select class="field" data-notes-size><option value="11">11</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="20">20</option></select></label></div><div class="notes-find" data-note-find hidden><input class="field" data-note-find-input aria-label="Find" placeholder="Find"><input class="field" data-note-replace-input aria-label="Replace with" placeholder="Replace with"><button type="button" class="btn" data-note-find-next>Find Next</button><button type="button" class="btn" data-note-replace-all>Replace All</button><span class="hint hint--flush" data-note-find-count aria-live="polite"></span><button type="button" class="btn" data-note-find-close>Close</button></div><div class="notes-layout"><textarea id="notesArea" aria-label="Project notes" placeholder="Write a note">' + escapeHtml(data.notes) + '</textarea><aside class="notes-sidebar"><nav class="notes-outline" data-note-outline aria-label="Notes outline"></nav><section class="notes-history" data-note-history aria-label="Notes version history"></section></aside></div><div class="row row--actions notes-status-row"><span class="hint hint--flush" data-notes-status aria-live="polite">All changes saved.</span><span class="notes-status-actions"><span class="hint hint--flush notes-caret" data-note-caret>Ln 1, Col 1</span><span class="hint hint--flush" data-note-stats></span><button type="button" class="btn" data-note-to-file>Save as file...</button><button type="button" class="btn" data-save-note-version aria-keyshortcuts="Control+Shift+S Meta+Shift+S" title="Save version (Ctrl/Command+Shift+S)">Save version</button><button type="button" class="btn" data-note-trim>Trim lines</button><button type="button" class="btn" data-note-copy>Copy</button></span></div>';
+      return '<p class="hint">Saved automatically on this device. Use Markdown headings to navigate longer notes. Press Ctrl+F to find and F5 to stamp the time and date.</p><div class="notes-format"><label class="notes-format__wrap"><input type="checkbox" data-notes-wrap> Word wrap</label><label>Font <select class="field" data-notes-font><option value="sans">Tahoma</option><option value="mono">Lucida Console</option><option value="serif">Times New Roman</option></select></label><label>Size <select class="field" data-notes-size><option value="11">11</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="20">20</option></select></label></div><div class="notes-find" data-note-find hidden><input class="field" data-note-find-input aria-label="Find" placeholder="Find"><input class="field" data-note-replace-input aria-label="Replace with" placeholder="Replace with"><button type="button" class="btn" data-note-find-next>Find Next</button><button type="button" class="btn" data-note-replace-all>Replace All</button><span class="hint hint--flush" data-note-find-count aria-live="polite"></span><button type="button" class="btn" data-note-find-close>Close</button></div><div class="notes-layout"><textarea id="notesArea" aria-label="Project notes" placeholder="Write a note">' + escapeHtml(data.notes) + '</textarea><aside class="notes-sidebar"><nav class="notes-outline" data-note-outline aria-label="Notes outline"></nav><section class="notes-history" data-note-history aria-label="Notes version history"></section></aside></div><div class="row row--actions notes-status-row"><span class="hint hint--flush" data-notes-status aria-live="polite">All changes saved.</span><span class="notes-status-actions"><span class="hint hint--flush notes-caret" data-note-caret>Ln 1, Col 1</span><span class="hint hint--flush" data-note-stats></span><button type="button" class="btn" data-note-to-file>Save as file...</button><button type="button" class="btn" data-save-note-version aria-keyshortcuts="Control+Shift+S Meta+Shift+S" title="Save version (Ctrl/Command+Shift+S)">Save version</button><button type="button" class="btn" data-note-trim>Trim lines</button><button type="button" class="btn" data-note-copy>Copy</button><button type="button" class="btn" data-note-download>Download TXT</button></span></div>';
     },
     bind(root) {
       const area = root.querySelector("#notesArea");
@@ -798,6 +801,9 @@ const apps = [
       root.querySelector("[data-note-trim]").addEventListener("click", () => {
         area.value = area.value.split("\n").map((line) => line.trim()).join("\n").trim();
         area.dispatchEvent(new Event("input"));
+      });
+      root.querySelector("[data-note-download]").addEventListener("click", () => {
+        downloadText(area.value, "lumen-note-" + localDay() + ".txt", "text/plain;charset=utf-8");
       });
       root.querySelector("[data-note-copy]").addEventListener("click", async () => {
         try {
